@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { z } from "zod";
 
-export const updateSchema = z.object({ countries: z.array(z.string().regex(/^[A-Z]{2}$/)).min(1).max(20) });
+export const updateSchema = z.object({ countries: z.array(z.string().regex(/^[A-Z]{2}$/)).min(1).max(250) });
 export type UpdateState = { running: boolean; countries: string[]; startedAt: string; finishedAt: string; exitCode: number | null; log: string[] };
 
 export function createUpdater(root: string, latest: () => Promise<string>) {

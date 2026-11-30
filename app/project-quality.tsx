@@ -3,6 +3,7 @@
 // stale leads, and updating Overture extracts to the newest monthly release.
 import { useEffect, useState } from "react";
 import { MailCheck, RefreshCw, DatabaseZap } from "lucide-react";
+import { toast } from "sonner";
 import { SOURCES_URL, type Health } from "@/lib/project-sources";
 import { staleLeads, STALE_DAYS } from "@/lib/project-checks";
 import type { Lead } from "@/lib/leadgen";
@@ -55,11 +56,15 @@ export function ProjectQuality({ project, leads, health, disabled, onChecks, onR
   const start = async () => {
     try {
       const r = await fetch(`${SOURCES_URL}/update`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countries: outdated }) });
-      setUpdate(await r.json());
-    } catch {
-      setUpdate(null);
+      const d = (await r.json()) as UpdateState & { error?: string };
+      if (!r.ok) throw new Error(d.error || `Update could not start (HTTP ${r.status}).`);
+      setUpdate(d);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Update could not start.");
     }
   };
+  // Long country lists are summarised so the button fits on small screens.
+  const updateLabel = outdated.length > 6 ? `${outdated.length} countries` : outdated.join(", ");
   return (
     <section className="panel">
       <div className="section-title">
@@ -108,7 +113,7 @@ export function ProjectQuality({ project, leads, health, disabled, onChecks, onR
           ) : (
             <>
               <button className="secondary" disabled={!health || !outdated.length} onClick={start}>
-                {outdated.length ? `Update ${outdated.join(", ")} to ${latest || "the newest release"}` : "Up to date"}
+                {outdated.length ? `Update ${updateLabel} to ${latest || "the newest release"}` : "Up to date"}
               </button>
               {update?.finishedAt && (
                 <p className={update.exitCode === 0 ? "muted" : "form-error"}>

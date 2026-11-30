@@ -61,7 +61,10 @@ export default function ProjectMap({ project, state, events, busy, handlers }: P
   const map = useRef<{ L: L; map: Leaflet.Map; layer: Leaflet.LayerGroup } | null>(null);
   const roots = useRef<Root[]>([]);
   const latest = useRef({ leads, busy, handlers });
-  latest.current = { leads, busy, handlers };
+  // Popups read the newest values; refs are updated after render, not during it.
+  useEffect(() => {
+    latest.current = { leads, busy, handlers };
+  }, [leads, busy, handlers]);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState("");
 

@@ -8,6 +8,7 @@ import { Choice, Field, formatDate } from "./ui";
 import { outreachLabels } from "@/lib/lead-filters";
 import { outreachStatuses, templateChannels, type ContactEvent, type CustomProject, type OutreachStatus, type ProjectTemplate } from "@/lib/project-schema";
 import type { Lead } from "@/lib/leadgen";
+import { researchLinks } from "@/lib/research-links";
 
 export type OutcomeHandlers = {
   onSent: (lead: Lead, info: SentInfo) => Promise<unknown>;
@@ -69,6 +70,7 @@ export function LeadOutcomePanel({
       </p>
       <StatusChips lead={lead} busy={busy} onStatus={handlers.onStatus} />
       <LeadActions lead={lead} project={project} workspaceTemplates={workspaceTemplates} busy={busy} onSent={(info) => handlers.onSent(lead, info)} onReply={() => handlers.onReply(lead)} />
+      <ResearchLinks lead={lead} home={project.base.country?.code || "IN"} />
       {mine.length > 0 && (
         <ul className="notes">
           {mine.map((e) => (
@@ -81,6 +83,28 @@ export function LeadOutcomePanel({
         </ul>
       )}
     </section>
+  );
+}
+
+/** Ready-made searches for the right people and public evidence; opened by the user, nothing is fetched. */
+function ResearchLinks({ lead, home }: { lead: Lead; home: string }) {
+  const links = researchLinks(lead, home);
+  if (!links.length) return null;
+  return (
+    <div className="research-links">
+      <h4>Research</h4>
+      <p className="muted">Searches open in a new tab. Anything you find there is unverified until you check it.</p>
+      <ul className="notes">
+        {links.map((l) => (
+          <li key={l.label}>
+            <a href={l.url} target="_blank" rel="noopener noreferrer">
+              {l.label} ↗
+            </a>{" "}
+            <span className="muted">· {l.why}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

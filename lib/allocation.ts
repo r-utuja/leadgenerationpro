@@ -9,6 +9,8 @@ export type Candidate = {
   fit: number;
   distanceKm: number | null;
   name: string;
+  // Country code; used to spread the Global tier across its countries.
+  country?: string;
 };
 export type TierShare = { tier: Tier; pct: number };
 export type AllocationInput = {
@@ -58,6 +60,23 @@ export function orderBucket(leads: Candidate[]) {
   );
 }
 
+/**
+ * Interleaves an ordered bucket by country (each country keeps its own order), so a
+ * Global batch is not filled by the nearest or best-scoring country alone.
+ */
+export function spreadByCountry(leads: Candidate[]) {
+  const groups = new Map<string, Candidate[]>();
+  for (const c of leads) {
+    const k = c.country ?? "";
+    groups.set(k, [...(groups.get(k) ?? []), c]);
+  }
+  if (groups.size < 2) return leads;
+  const queues = [...groups.values()];
+  const out: Candidate[] = [];
+  while (out.length < leads.length) for (const q of queues) if (q.length) out.push(q.shift()!);
+  return out;
+}
+
 /** Takes up to `n` leads, one segment at a time, so no segment fills a tier alone. */
 function roundRobin(queues: Candidate[][], n: number) {
   const out: Candidate[] = [];
@@ -76,7 +95,10 @@ export function allocate(input: AllocationInput, home = "India"): Allocation {
   for (const { tier } of selected)
     queues.set(
       tier,
-      segOrder.map((seg) => orderBucket(input.available.filter((c) => c.tier === tier && c.segmentId === seg))),
+      segOrder.map((seg) => {
+        const bucket = orderBucket(input.available.filter((c) => c.tier === tier && c.segmentId === seg));
+        return tier === "global" ? spreadByCountry(bucket) : bucket;
+      }),
     );
   const taken = new Map<Tier, Candidate[]>(selected.map((s) => [s.tier, []]));
   const notes: string[] = [];

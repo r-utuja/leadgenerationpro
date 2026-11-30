@@ -11,6 +11,7 @@ import { funnel, lastEvent } from "./outcomes.ts";
 import { outreachLabels } from "./lead-filters.ts";
 import { tiers, type ContactEvent, type CustomProject, type Delivery, type Tier } from "./project-schema.ts";
 import { readableCategory } from "./categories.ts";
+import { researchLinks } from "./research-links.ts";
 
 type Project = Campaign & { custom: CustomProject };
 const t = safeSpreadsheetText;
@@ -24,8 +25,15 @@ export const leadColumns = [
   "Source Name", "Source URL",
   "Outreach Status", "Notes",
   "Batch #", "Given At", "Last Source Check",
+  "Research: People", "Research: Need / Capability", "Research: India Set-up / Exports",
 ] as const;
-const widths = [30, 22, 30, 12, 40, 16, 16, 10, 11, 18, 34, 28, 14, 34, 14, 34, 34, 34, 34, 34, 9, 60, 26, 50, 18, 30, 8, 12, 14];
+const widths = [30, 22, 30, 12, 40, 16, 16, 10, 11, 18, 34, 28, 14, 34, 14, 34, 34, 34, 34, 34, 9, 60, 26, 50, 18, 30, 8, 12, 14, 40, 40, 40];
+/** The first research search of each kind, as links the team opens themselves (unverified until checked). */
+const researchCells = (l: Lead, p: CustomProject): CellValue[] => {
+  const links = researchLinks(l, p.base.country?.code || "IN");
+  const first = (...kinds: string[]) => links.find((x) => kinds.includes(x.kind))?.url ?? "";
+  return [first("people"), first("need", "capability"), first("setup", "exports")];
+};
 export const draftColumns = ["Draft (WhatsApp)", "WhatsApp Link With Draft", "Draft (Email Subject)", "Draft (Email Body)", "Draft (Instagram)"] as const;
 
 /** Every source of a lead: URLs where they exist, otherwise the record id (e.g. an Overture GERS id). */
@@ -46,6 +54,7 @@ export function leadRow(l: Lead, p: CustomProject, withDrafts = false): CellValu
     t(sourceNames(l)), t(sourceUrls(l)),
     outreachLabels[x.outreach.status] ?? x.outreach.status, t(l.notes),
     x.delivery.batch || null, x.delivery.givenAt.slice(0, 10), l.checkedAt,
+    ...researchCells(l, p),
   ];
   if (withDrafts) {
     const d = x.drafts;

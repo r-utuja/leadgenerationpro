@@ -66,11 +66,18 @@ export async function projectPlan(location: string, f: Fetch = fetch) {
 /** A Global-tier country by ISO code: its OpenStreetMap area, Wikidata id and bbox. */
 export async function resolveCountry(code: string, f: Fetch = fetch) {
   if (!/^[A-Z]{2}$/.test(code)) throw new Error("Use a two-letter country code.");
-  const [hit] = await nominatim<Hit[]>(`search?format=jsonv2&limit=1&extratags=1&featureType=country&countrycodes=${code.toLowerCase()}`, f);
+  // Nominatim rejects a search without query text ("Nothing to search for"), so the English
+  // country name is sent along with the code filter.
+  let english = code;
+  try {
+    english = new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code;
+  } catch {}
+  const [hit] = await nominatim<Hit[]>(`search?format=jsonv2&limit=1&extratags=1&featureType=country&countrycodes=${code.toLowerCase()}&q=${encodeURIComponent(english)}`, f);
   if (!hit) throw new Error(`${code} could not be found on OpenStreetMap.`);
   return {
     code,
-    name: hit.name || code,
+    // The English name; Nominatim's own name is in the local language.
+    name: english !== code ? english : hit.name || code,
     areaId: hit.osm_type === "relation" && hit.osm_id ? 3600000000 + hit.osm_id : undefined,
     wikidata: /^Q\d+$/.test(hit.extratags?.wikidata || "") ? hit.extratags!.wikidata : undefined,
     lat: Number(hit.lat),

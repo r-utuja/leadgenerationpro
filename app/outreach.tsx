@@ -16,7 +16,6 @@ import {
   uid,
   now,
   type Workspace,
-  type Lead,
   type Draft,
 } from "@/lib/leadgen";
 import { displayHandle, outreachDraft } from "@/lib/gloss";

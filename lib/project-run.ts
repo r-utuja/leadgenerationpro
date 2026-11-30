@@ -254,8 +254,21 @@ export async function topUp(project: Project, leads: Lead[], deps: RunDeps, opti
     reports.push(report({ source: "Overture Maps", scope: "all", status: "not-configured", message: "Sources service offline (start it with npm run sources), so only OpenStreetMap and Wikidata were searched." }));
   const plans = tierPlans(p, geo, await globalCountries(p, deps), !!health);
   const want = needs(p, Math.max(size, MIN_POOL));
-  const available = (tier: Tier, seg: string) =>
-    running.filter((l) => l.project?.tier === tier && l.project.segmentId === seg && l.project.delivery.status === "available").length;
+  // The Global tier has one plan per country. Its target is shared between them and counted per
+  // country, so the first country in the list cannot fill the whole tier on its own.
+  const globalPlans = Math.max(1, plans.filter((x) => x.tier === "global").length);
+  const target = (plan: TierPlan, seg: string) => {
+    const w = want[`${plan.tier}|${seg}`] ?? 0;
+    return plan.tier === "global" ? Math.ceil(w / globalPlans) : w;
+  };
+  const available = (plan: TierPlan, seg: string) =>
+    running.filter(
+      (l) =>
+        l.project?.tier === plan.tier &&
+        l.project.segmentId === seg &&
+        l.project.delivery.status === "available" &&
+        (plan.tier !== "global" || (l.project.country || "").toUpperCase() === plan.country.code),
+    ).length;
   const segments = new Map(p.segments.map((s) => [s.id, s]));
 
   /** Channel rule, suppression, fit score and merge for one result set. */
@@ -287,7 +300,7 @@ export async function topUp(project: Project, leads: Lead[], deps: RunDeps, opti
     for (const r of plan.skipped) reports.push(report({ source: "Plan", scope: plan.tier, area: plan.label, status: "skipped", message: r }));
     for (const seg of p.segments) {
       deps.onProgress?.({ done: step++, total, label: `${seg.label} · ${plan.label}` });
-      const need = () => (options.fetchAll ? Infinity : (want[`${plan.tier}|${seg.id}`] ?? 0) - available(plan.tier, seg.id));
+      const need = () => (options.fetchAll ? Infinity : target(plan, seg.id) - available(plan, seg.id));
       if (need() <= 0) continue;
       const src = deps.sourcesFor(seg);
       // 1. Overture and Foursquare extracts, each paged by a stable cursor.

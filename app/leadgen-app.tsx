@@ -193,8 +193,11 @@ export default function LeadGenApp() {
     }
   }, [loadExtras]);
   useEffect(() => {
-    void load();
-    refreshHealth();
+    // Started after the effect returns, so no state is set synchronously inside it.
+    void Promise.resolve().then(() => {
+      void load();
+      refreshHealth();
+    });
     fetch("/api/generate")
       .then((r) => (r.ok ? (r.json() as Promise<{ ai: boolean }>) : null))
       .then((d) => setAI(!!d?.ai))
@@ -811,7 +814,7 @@ export default function LeadGenApp() {
               className="loading-surface"
             >
               <h1>Your workspace is opening…</h1>
-              <p className="muted">If this screen stays here, <a href="/">reload the app</a>.</p>
+              <p className="muted">If this screen stays here, <button type="button" className="text-button" onClick={() => window.location.reload()}>reload the app</button>.</p>
               <Skeleton className="h-44 w-full" />
               <div className="stats">
                 {[1, 2, 3, 4].map((i) => (

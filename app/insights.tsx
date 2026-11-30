@@ -32,8 +32,10 @@ import { Stats, Blank, Field, Choice, download } from "./ui";
 export function Analytics({ state, projects }: { state: Workspace; projects?: ReactNode }) {
   const [range, setRange] = useState("All time");
   const [campaign, setCampaign] = useState("all");
+  // Captured once per mount so rendering stays pure.
+  const [nowMs] = useState(() => Date.now());
   const cutoff =
-    range === "All time" ? 0 : Date.now() - Number(range) * 86400000;
+    range === "All time" ? 0 : nowMs - Number(range) * 86400000;
   const leads = state.leads.filter(
     (l) =>
       !l.demo &&

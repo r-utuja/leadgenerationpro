@@ -35,6 +35,7 @@ export const candidate = (l: Lead): Candidate => ({
   fit: l.score,
   distanceKm: l.project!.distanceKm,
   name: l.name,
+  country: (l.project!.country || "").toUpperCase(),
 });
 
 /** Plans a batch: chosen lead ids, the delivery record and the state they get. */

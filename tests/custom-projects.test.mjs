@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { campaignSchema, leadSchema, stateSchema, emptyWorkspace } from "../lib/leadgen.ts";
-import { allocate, targets } from "../lib/allocation.ts";
+import { allocate, targets, spreadByCountry } from "../lib/allocation.ts";
 import { applyDelivery, availableState, isBatchSize, planDelivery, undoError } from "../lib/ledger.ts";
 import { mergeProjectLeads, registrableDomain, geohash, geohashArea } from "../lib/dedupe.ts";
 import { normalizePhone, parsePhones, waLink, canWhatsApp } from "../lib/phone.ts";
@@ -594,4 +594,28 @@ test("re-check stale leads: refreshes found records, notes missing or closed one
     route === "/check-email" ? { results: body.emails.map((email) => ({ email, result: "valid domain" })) } : { results: body.urls.map((url) => ({ url, result: "dead" })) },
   );
   assert.deepEqual([checked.leads[0].project.emailCheck, checked.leads[0].project.websiteStatus, checked.summary.dead], ["valid domain", "dead", 1]);
+});
+
+test("global batches rotate across countries instead of taking the best country first", () => {
+  // AE leads all score higher, so plain ordering would fill the batch with AE alone.
+  const mk = (country, i, fit) => ({ id: `${country}${i}`, tier: "global", segmentId: "oem", fit, distanceKm: 1000, name: `${country} ${i}`, country });
+  const available = [...[1, 2, 3, 4].map((i) => mk("AE", i, 90)), ...[1, 2].map((i) => mk("US", i, 60)), ...[1, 2].map((i) => mk("DE", i, 50))];
+  const r = allocate({ size: 3, tiers: [{ tier: "global", pct: 100 }], segments: ["oem"], available, mode: "split" });
+  assert.deepEqual(r.ids, ["AE1", "US1", "DE1"]);
+  // Other tiers and country-less candidates keep the plain order.
+  assert.deepEqual(spreadByCountry(available.slice(0, 2).map(({ country: _c, ...c }) => c)).map((c) => c.id), ["AE1", "AE2"]);
+});
+
+test("research links: overseas leads get buyer searches, home-country leads get supplier searches", async () => {
+  const { researchLinks } = await import("../lib/research-links.ts");
+  const c = newCustomCampaign({ name: "P", description: "Sourcing consultancy for engineering parts.", location: "Pune", project: { segments: [{ id: "s", label: "OEMs", categories: ["manufacturer"] }], tiers: ["global"], countries: ["AE"] } });
+  const lead = (country) => projectLead(c, { name: 'Acme "Gulf" Industries', segmentId: "s", tier: "global", source: { name: "Overture Maps", id: "ov:1", url: "" }, website: "https://acme.example.com", project: { country } });
+  const buyer = researchLinks(lead("AE"), "IN");
+  assert.deepEqual(buyer.map((l) => l.kind), ["people", "people", "need", "setup", "posts"]);
+  // Quotes inside a name are removed so the query stays one exact phrase.
+  assert.ok(decodeURIComponent(buyer[0].url).includes('"Acme Gulf Industries"'));
+  assert.ok(buyer.every((l) => l.url.startsWith("https://www.google.com/") || l.url.startsWith("https://www.linkedin.com/")));
+  const supplier = researchLinks(lead("IN"), "IN");
+  assert.deepEqual(supplier.map((l) => l.kind), ["capability", "capability", "exports", "people"]);
+  assert.ok(decodeURIComponent(supplier[1].url).includes("site:example.com"));
 });

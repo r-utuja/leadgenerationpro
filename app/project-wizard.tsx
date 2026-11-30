@@ -334,7 +334,7 @@ export function ProjectWizard({ discover, preview, progress, onSave, onCancel, b
       )}
       {step === 1 && (
         <div className="form-stack">
-          {segments.map((s, i) => (
+          {segments.map((s) => (
             <SegmentEditor
               key={s.id}
               segment={s}

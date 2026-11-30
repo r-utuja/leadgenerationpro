@@ -1,4 +1,5 @@
 import { placeCategories, providerNames, publicUrl, type PlaceProvider, type PlaceResult, type PlaceSearch, type ProviderStatus } from "./places.ts";
+import { overpassEndpoints } from "./discovery-net.ts";
 
 export type PlaceEnv = Record<string,string | undefined>;
 export class PlacesError extends Error { status: number; constructor(message: string, status = 400) { super(message); this.status = status; } }
@@ -23,7 +24,10 @@ export async function reserve(db: D1Database, owner: string, meter: PlaceProvide
   await db.prepare("INSERT INTO places_requests(owner,id,meter,period,at,operation) VALUES (?,?,?,?,?,?)").bind(owner,id,meter,c.period,new Date().toISOString(),operation).run();
 }
 async function jsonFetch(url: string, init: RequestInit = {}, f: typeof fetch = fetch): Promise<Record<string,unknown>> {
-  const r = await f(url,{...init,redirect:"error",signal:AbortSignal.timeout(25000)});
+  // Redirects are never followed. Cloudflare Workers reject redirect:"error", so they are
+  // received with "manual" and treated as an unavailable source.
+  const r = await f(url,{...init,redirect:"manual",signal:AbortSignal.timeout(25000)});
+  if (r.status >= 300 && r.status < 400) { await r.body?.cancel(); throw new PlacesError(`Source unavailable (HTTP ${r.status} redirect). Check connection or retry later.`,502); }
   if (!r.ok) throw new PlacesError(r.status === 429 ? "Source rate limited this request. Try later; the attempt remains counted." : `Source unavailable (HTTP ${r.status}). Check connection or retry later.`,r.status === 429 ? 429 : 502);
   if (Number(r.headers.get("content-length") || 0)>3_000_000) throw new PlacesError("Source response exceeded the size limit.",502);
   const reader = r.body?.getReader(); if (!reader) throw new PlacesError("Empty source response.",502);
@@ -39,8 +43,17 @@ function osmURL(env: PlaceEnv) {
   if(!publicUrl(u))throw new PlacesError("Configure a public HTTPS Overpass endpoint.",503);
   return u;
 }
+// The main Overpass server is often at capacity, so without a configured endpoint the same
+// public mirrors as campaign discovery are tried in turn. A rate limit stops at once.
 async function overpass(q:string,env:PlaceEnv,f:typeof fetch) {
-  return jsonFetch(osmURL(env),{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","User-Agent":"LeadGenPro/1.0 (user-initiated Places Discovery; openstreetmap.org/copyright)"},body:new URLSearchParams({data:q})},f);
+  const endpoints=env.PLACES_OVERPASS_URL?[osmURL(env)]:overpassEndpoints;
+  let last:unknown;
+  for(const url of endpoints) {
+    try { return await jsonFetch(url,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","User-Agent":"LeadGenPro/1.0 (user-initiated Places Discovery; openstreetmap.org/copyright)"},body:new URLSearchParams({data:q})},f); }
+    catch(e) { last=e; if(e instanceof PlacesError&&e.status===429)throw e; }
+  }
+  if(last instanceof PlacesError)throw last;
+  throw new PlacesError("The OpenStreetMap directory did not respond in time on any server. Try again shortly; the attempt remains counted.",502);
 }
 export async function resolvePlacesArea(query:string,env:PlaceEnv,f:typeof fetch=fetch) {
   const name=JSON.stringify(query.trim());

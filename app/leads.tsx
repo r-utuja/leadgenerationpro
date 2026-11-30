@@ -195,7 +195,8 @@ export function Leads({
   );
   const selectedCampaign = state.campaigns.find((c) => c.id === campaignFilter);
   async function runDiscovery() {
-    const active = state.campaigns.filter((c) => c.status === "Active" && !c.demo);
+    // Lead projects have their own discovery on the Lead Projects page.
+    const active = state.campaigns.filter((c) => c.status === "Active" && !c.demo && !c.custom);
     const c =
       active.find((c) => c.id === campaignFilter) ||
       (wellnessTerms.test(q)
@@ -479,7 +480,14 @@ export function Leads({
         leads are hidden by default.
       </p>
       )}
-      {selectedCampaign && !selectedCampaign.demo ? (
+      {selectedCampaign?.custom ? (
+        // Lead projects discover through their own tiers and batches, not campaign discovery.
+        <p className="notice">
+          {selectedCampaign.name} is a lead project. Run its discovery, batches and workbooks from
+          the Lead Projects page
+          {selectedCampaign.custom.lastRunAt ? ` (last discovery ${formatDate(selectedCampaign.custom.lastRunAt)})` : ""}.
+        </p>
+      ) : selectedCampaign && !selectedCampaign.demo ? (
         <DiscoveryPanel
           campaign={selectedCampaign}
           running={discoveryState?.campaignId === selectedCampaign.id}
