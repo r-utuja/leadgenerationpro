@@ -1,0 +1,398 @@
+<title>LeadGen Pro Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column (~920px) with a full-width system diagram; sections stack, tables scroll inside their own boxes. */
+:root {
+  --bg: #f5f8f6;
+  --surface: #ffffff;
+  --sunk: #e9efeb;
+  --fg: #142019;
+  --muted: #55665b;
+  --line: #d3ddd6;
+  --accent: #1f7a4e;
+  --accent-soft: #dcefe4;
+  --cloud: #b4580f;
+  --cloud-soft: #fbeadb;
+  --local: #3f5fa8;
+  --local-soft: #e2e9f8;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0e0d; --surface: #111613; --sunk: #19201c; --fg: #e4eae6; --muted: #9aaa9f; --line: #29332d;
+    --accent: #86caa5; --accent-soft: #1b3326; --cloud: #f0a865; --cloud-soft: #2f2113; --local: #93acec; --local-soft: #1a2238;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0e0d; --surface: #111613; --sunk: #19201c; --fg: #e4eae6; --muted: #9aaa9f; --line: #29332d;
+  --accent: #86caa5; --accent-soft: #1b3326; --cloud: #f0a865; --cloud-soft: #2f2113; --local: #93acec; --local-soft: #1a2238;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15.5px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 48px 80px; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.55rem; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: 1.08rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: var(--sunk); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 18px; }
+.lede { font-size: 1.1rem; color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 14px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+
+.glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.glance div { border-top: 3px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.glance div.c { border-color: var(--cloud); }
+.glance div.l { border-color: var(--local); }
+.glance div.a { border-color: var(--accent); }
+.glance strong { font-family: var(--font-display); font-size: 1.02rem; }
+.glance span { color: var(--muted); font-size: 0.9rem; }
+
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.scroll { overflow-x: auto; }
+.diagram { display: block; min-width: 760px; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 0.85rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1.5px solid; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.tablebox { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+.tablebox table { min-width: 560px; }
+.tablebox tr:last-child td { border-bottom: 0; }
+
+.components { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.comp { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tag { align-self: flex-start; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.tag.browser { background: var(--accent-soft); color: var(--accent); }
+.tag.cloud { background: var(--cloud-soft); color: var(--cloud); }
+.tag.local { background: var(--local-soft); color: var(--local); }
+.comp ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.92rem; }
+.comp p { font-size: 0.93rem; color: var(--muted); }
+
+ol.flow { list-style: none; margin: 0; padding: 0; counter-reset: s; display: flex; flex-direction: column; gap: 0; }
+ol.flow li { counter-increment: s; position: relative; padding: 0 0 18px 44px; }
+ol.flow li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-family: var(--font-mono); font-size: 0.8rem; display: grid; place-items: center; font-weight: 500; }
+ol.flow li::after { content: ""; position: absolute; left: 13.5px; top: 30px; bottom: 2px; width: 1px; background: var(--line); }
+ol.flow li:last-child::after { display: none; }
+ol.flow li:last-child { padding-bottom: 0; }
+ol.flow b { font-family: var(--font-display); font-weight: 600; }
+
+.decisions { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--line); }
+.decisions div { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 6px 24px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.decisions h3 { font-size: 1rem; }
+.decisions p { font-size: 0.94rem; color: var(--muted); }
+@media (max-width: 640px) { .decisions div { grid-template-columns: 1fr; } }
+
+.tree { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.75; margin: 0; white-space: pre; }
+.tree .d { color: var(--accent); }
+.tree .c { color: var(--muted); }
+
+.pipeline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: var(--font-mono); font-size: 0.82rem; }
+.pipeline span { background: var(--surface); border: 1px solid var(--line); padding: 6px 10px; border-radius: 8px; }
+.pipeline em { color: var(--muted); font-style: normal; }
+footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 18px; }
+
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  body { font-size: 10.5pt; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .wrap { max-width: none; padding-block: 0; gap: 28px; }
+  .diagram { min-width: 0; }
+  .comp, .figure, .decisions div, ol.flow li, tr, .glance div, .tree { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  .components { grid-template-columns: repeat(2, 1fr); }
+}
+svg text { font-family: var(--font-body); }
+svg .t { font-family: var(--font-display); font-weight: 600; font-size: 15px; }
+svg .s { font-size: 12px; }
+svg .m { font-family: var(--font-mono); font-size: 11px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Technical architecture</div>
+    <h1>LeadGen Pro Architecture</h1>
+    <p class="lede">LeadGen Pro finds business leads from open map data, then helps you manage campaigns and draft outreach. This page covers the tech stack, how the parts fit together, and the main design decisions.</p>
+    <div class="meta"><span>repo: leadgenerationpro</span><span>branch: main @ 7f32df9</span><span>written 28 Nov 2026</span></div>
+  </header>
+
+  <section aria-labelledby="glance">
+    <h2 id="glance">At a glance</h2>
+    <div class="glance">
+      <div class="a"><strong>React 19 + Next.js 16</strong><span>One TypeScript codebase, built with Vinext on Vite 8</span></div>
+      <div class="c"><strong>Cloudflare Worker + D1</strong><span>API routes and a SQLite database through Drizzle ORM</span></div>
+      <div class="l"><strong>Local sources service</strong><span>Node + DuckDB over Overture and Foursquare Parquet extracts</span></div>
+      <div><strong>Open data only</strong><span>Overture, Foursquare OS Places, OpenStreetMap, Wikidata</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="system">
+    <h2 id="system">System overview</h2>
+    <p>The app has three runtimes. The browser runs the UI and the long discovery searches. A Cloudflare Worker serves the API and stores data in D1. A Node service on your own computer searches the downloaded place data with DuckDB.</p>
+    <div class="figure">
+      <div class="scroll">
+        <svg class="diagram" viewBox="0 0 960 600" role="img" aria-labelledby="dg-title">
+          <title id="dg-title">LeadGen Pro system diagram: browser, Cloudflare Worker and D1, public open-data APIs, and the local sources service with its Parquet data and extract scripts.</title>
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" style="fill: var(--muted)"/>
+            </marker>
+          </defs>
+          <!-- regions -->
+          <rect x="10" y="250" width="470" height="340" rx="14" style="fill: none; stroke: var(--cloud); stroke-dasharray: 6 5" stroke-width="1.5"/>
+          <text x="26" y="574" class="m" style="fill: var(--cloud)">CLOUDFLARE (deployed via Sites) · local dev: Wrangler / Miniflare</text>
+          <rect x="520" y="160" width="430" height="430" rx="14" style="fill: none; stroke: var(--local); stroke-dasharray: 6 5" stroke-width="1.5"/>
+          <text x="536" y="574" class="m" style="fill: var(--local)">YOUR COMPUTER · never deployed</text>
+
+          <!-- browser -->
+          <rect x="30" y="20" width="430" height="190" rx="10" style="fill: var(--accent-soft); stroke: var(--accent)" stroke-width="1.5"/>
+          <text x="50" y="48" class="t" style="fill: var(--fg)">Browser · React 19 SPA</text>
+          <text x="50" y="72" class="s" style="fill: var(--muted)">Dashboard · Campaigns · Leads · Outreach · Projects · Map</text>
+          <text x="50" y="92" class="s" style="fill: var(--muted)">shadcn/ui + Tailwind 4 · Recharts · Leaflet</text>
+          <rect x="50" y="110" width="390" height="84" rx="8" style="fill: var(--surface); stroke: var(--line)"/>
+          <text x="66" y="134" class="s" style="fill: var(--fg); font-weight: 600">Discovery runner (runs in the browser)</text>
+          <text x="66" y="154" class="m" style="fill: var(--muted)">lib/discovery-run.ts · lib/project-run.ts</text>
+          <text x="66" y="176" class="s" style="fill: var(--muted)">tiers, retries, progress saved after each tier</text>
+
+          <!-- worker -->
+          <rect x="30" y="290" width="430" height="150" rx="10" style="fill: var(--cloud-soft); stroke: var(--cloud)" stroke-width="1.5"/>
+          <text x="50" y="318" class="t" style="fill: var(--fg)">Worker · Vinext / RSC API routes</text>
+          <text x="50" y="344" class="m" style="fill: var(--muted)">/api/workspace    GET · PUT</text>
+          <text x="50" y="362" class="m" style="fill: var(--muted)">/api/projects     batches, Given ledger</text>
+          <text x="50" y="380" class="m" style="fill: var(--muted)">/api/discover · /api/project-discover</text>
+          <text x="50" y="398" class="m" style="fill: var(--muted)">/api/export · /api/project-export (xlsx)</text>
+          <text x="50" y="416" class="m" style="fill: var(--muted)">/api/generate     optional OpenAI drafts</text>
+          <text x="50" y="432" class="s" style="fill: var(--muted)">identity from the auth gateway's headers</text>
+
+          <!-- d1 -->
+          <rect x="30" y="480" width="430" height="74" rx="10" style="fill: var(--surface); stroke: var(--cloud)" stroke-width="1.5"/>
+          <text x="50" y="506" class="t" style="fill: var(--fg)">D1 · SQLite</text>
+          <text x="50" y="530" class="m" style="fill: var(--muted)">workspaces · leads · deliveries</text>
+          <text x="50" y="546" class="m" style="fill: var(--muted)">contact_events · suppression</text>
+
+          <!-- public apis -->
+          <rect x="540" y="20" width="400" height="110" rx="10" style="fill: var(--surface); stroke: var(--line)" stroke-width="1.5"/>
+          <text x="560" y="48" class="t" style="fill: var(--fg)">Public open-data APIs (internet)</text>
+          <text x="560" y="74" class="s" style="fill: var(--muted)">Overpass (OpenStreetMap) · mirror servers</text>
+          <text x="560" y="94" class="s" style="fill: var(--muted)">Wikidata SPARQL · Nominatim geocoding</text>
+          <text x="560" y="114" class="s" style="fill: var(--muted)">no keys; social sites never scraped</text>
+
+          <!-- sources service -->
+          <rect x="540" y="190" width="400" height="150" rx="10" style="fill: var(--local-soft); stroke: var(--local)" stroke-width="1.5"/>
+          <text x="560" y="218" class="t" style="fill: var(--fg)">Sources service · 127.0.0.1:5188</text>
+          <text x="560" y="240" class="m" style="fill: var(--muted)">npm run sources · node:http + Zod</text>
+          <text x="560" y="264" class="m" style="fill: var(--muted)">overture.ts  DuckDB search / lookup</text>
+          <text x="560" y="282" class="m" style="fill: var(--muted)">enrich.ts    website contacts</text>
+          <text x="560" y="300" class="m" style="fill: var(--muted)">checks.ts    email / website checks</text>
+          <text x="560" y="318" class="m" style="fill: var(--muted)">update.ts    new Overture releases</text>
+
+          <!-- parquet -->
+          <rect x="540" y="380" width="400" height="70" rx="10" style="fill: var(--surface); stroke: var(--local)" stroke-width="1.5"/>
+          <text x="560" y="406" class="t" style="fill: var(--fg)">Parquet extracts (not in Git)</text>
+          <text x="560" y="430" class="m" style="fill: var(--muted)">data/overture/&lt;release&gt;/&lt;CC&gt;.parquet · data/foursquare/</text>
+
+          <!-- etl -->
+          <rect x="540" y="480" width="400" height="74" rx="10" style="fill: var(--surface); stroke: var(--line)" stroke-width="1.5"/>
+          <text x="560" y="506" class="t" style="fill: var(--fg)">Extract scripts (run once, resumable)</text>
+          <text x="560" y="530" class="m" style="fill: var(--muted)">overture:extract · fsq:extract · fsq:remap</text>
+          <text x="560" y="546" class="s" style="fill: var(--muted)">from Overture's release files and Hugging Face</text>
+
+          <!-- arrows -->
+          <line x1="460" y1="75" x2="536" y2="75" style="stroke: var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="468" y="66" class="m" style="fill: var(--muted)">HTTPS</text>
+          <path d="M460 160 L500 160 L500 240 L536 240" style="fill: none; stroke: var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="466" y="152" class="m" style="fill: var(--muted)">CORS</text>
+          <line x1="245" y1="210" x2="245" y2="286" style="stroke: var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="255" y="246" class="m" style="fill: var(--muted)">fetch /api/* · JSON + revision</text>
+          <line x1="245" y1="440" x2="245" y2="476" style="stroke: var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="255" y="463" class="m" style="fill: var(--muted)">Drizzle ORM</text>
+          <line x1="740" y1="378" x2="740" y2="344" style="stroke: var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="750" y="366" class="m" style="fill: var(--muted)">DuckDB reads</text>
+          <line x1="740" y1="480" x2="740" y2="454" style="stroke: var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="750" y="472" class="m" style="fill: var(--muted)">writes</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span><i style="background: var(--accent-soft); border-color: var(--accent)"></i>Browser</span>
+        <span><i style="background: var(--cloud-soft); border-color: var(--cloud)"></i>Cloudflare</span>
+        <span><i style="background: var(--local-soft); border-color: var(--local)"></i>Your computer</span>
+        <span><i style="background: var(--surface); border-color: var(--line)"></i>External or offline</span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="stack">
+    <h2 id="stack">Tech stack</h2>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Layer</th><th>Technology</th></tr></thead>
+        <tbody>
+          <tr><td>Language</td><td>TypeScript 5.9, ES modules; Node.js ≥ 22.13 (Node 24 in CI)</td></tr>
+          <tr><td>Frontend</td><td>React 19.2, Next.js 16 App Router with React Server Components</td></tr>
+          <tr><td>Build</td><td>Vinext 1.0 beta (Next.js on Vite), Vite 8, <code>@vitejs/plugin-rsc</code>, <code>@cloudflare/vite-plugin</code></td></tr>
+          <tr><td>UI</td><td>shadcn/ui on Radix UI and Base UI, Tailwind CSS 4, lucide-react, sonner, vaul, cmdk</td></tr>
+          <tr><td>Forms</td><td>react-hook-form with Zod; the same Zod schemas validate the client, the API and the sources service</td></tr>
+          <tr><td>Charts and maps</td><td>Recharts; Leaflet with markercluster, loaded only when the map opens</td></tr>
+          <tr><td>Utilities</td><td>Fuse.js (typo-tolerant category search), libphonenumber-js, date-fns</td></tr>
+          <tr><td>Server</td><td>Cloudflare Workers with <code>nodejs_compat</code>; Wrangler 4 and Miniflare locally</td></tr>
+          <tr><td>Database</td><td>Cloudflare D1 (SQLite), Drizzle ORM 0.45, drizzle-kit migrations</td></tr>
+          <tr><td>Local data</td><td>DuckDB (<code>@duckdb/node-api</code>) over per-country Parquet files</td></tr>
+          <tr><td>Auth</td><td>Identity headers from the Sites authentication gateway; a local identity in development</td></tr>
+          <tr><td>AI (optional)</td><td>OpenAI Responses API for outreach drafts, off unless <code>OPENAI_API_KEY</code> is set</td></tr>
+          <tr><td>Quality</td><td><code>node:test</code>, a smoke test of the built Worker with an in-memory D1, ESLint 9, <code>tsc --noEmit</code></td></tr>
+          <tr><td>CI</td><td>GitHub Actions: <code>npm ci</code>, typecheck, test, build, worker smoke test</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="components">
+    <h2 id="components">Components</h2>
+    <div class="components">
+      <div class="comp">
+        <span class="tag browser">Browser</span>
+        <h3>Web app</h3>
+        <p>A single-page app in <code>app/*.tsx</code>. It holds the whole workspace in memory and saves the changes back.</p>
+        <ul>
+          <li>Dashboard, Campaigns, Leads (table and pipeline), Creators</li>
+          <li>Outreach drafts and templates, Follow-ups, Insights</li>
+          <li>Lead Projects: 5-step brief, batches, map, outcomes, data quality</li>
+        </ul>
+      </div>
+      <div class="comp">
+        <span class="tag browser">Browser</span>
+        <h3>Discovery runner</h3>
+        <p>Searches run in the browser, from the nearest area outward, so a long search is never cut off by a Worker time limit.</p>
+        <ul>
+          <li>Tiers: Locality, City, State, Country, Global</li>
+          <li><code>discovery-net.ts</code>: Overpass with retries and mirror servers</li>
+          <li>Progress is saved after each tier</li>
+        </ul>
+      </div>
+      <div class="comp">
+        <span class="tag cloud">Cloudflare</span>
+        <h3>API Worker</h3>
+        <p>Route handlers in <code>app/api/</code>. Each reads the user from the auth gateway's headers.</p>
+        <ul>
+          <li>Workspace load and save with a revision check</li>
+          <li>Project batches and the Given ledger</li>
+          <li>Excel export, built by <code>lib/xlsx.ts</code> without a library</li>
+        </ul>
+      </div>
+      <div class="comp">
+        <span class="tag cloud">Cloudflare</span>
+        <h3>D1 database</h3>
+        <p>Schema in <code>db/schema.ts</code>, migrations in <code>drizzle/</code> (0000 to 0002).</p>
+        <ul>
+          <li><code>workspaces</code>: profile, campaigns, drafts as JSON</li>
+          <li><code>leads</code>: one row per lead, with virtual indexed columns</li>
+          <li><code>deliveries</code>, <code>contact_events</code>, <code>suppression</code></li>
+        </ul>
+      </div>
+      <div class="comp">
+        <span class="tag local">Your computer</span>
+        <h3>Sources service</h3>
+        <p>A plain <code>node:http</code> server in <code>sources/</code>, listening only on 127.0.0.1:5188. It accepts requests only from the app's own origins.</p>
+        <ul>
+          <li>Search by category, area and tier, with paging</li>
+          <li>Look up records by id when re-checking stale leads</li>
+          <li>Website enrichment and contact checks</li>
+        </ul>
+      </div>
+      <div class="comp">
+        <span class="tag local">Your computer</span>
+        <h3>Extract scripts</h3>
+        <p>One-off jobs in <code>scripts/</code> that build the Parquet files the service reads.</p>
+        <ul>
+          <li>Overture: per country, sorted by location; resumes after a stop</li>
+          <li>Foursquare: reshaped into the Overture layout</li>
+          <li>Taxonomy builder: 2,131 Overture categories</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="flow">
+    <h2 id="flow">How a lead project finds leads</h2>
+    <ol class="flow">
+      <li><b>Brief.</b> The user picks categories, using the Overture taxonomy, 250+ Indian and English synonyms, and Fuse.js search. They also set a location, a batch size and how each batch is split across tiers.</li>
+      <li><b>Plan.</b> <code>lib/project-run.ts</code> builds a query for each tier. <code>category-crosswalk.json</code> translates each Overture category to OpenStreetMap tags and Wikidata classes.</li>
+      <li><b>Query.</b> The browser asks the local sources service (DuckDB over Overture and Foursquare) and the public APIs (Overpass and Wikidata). If the local service is offline, OpenStreetMap covers the wider tiers.</li>
+      <li><b>Merge and filter.</b> <code>lib/dedupe.ts</code> merges records that share a source id, a similar name within about 100 m, or a phone, domain or Instagram handle within 250 m. Leads with no contact channel and anyone on the do-not-contact list are dropped.</li>
+      <li><b>Allocate.</b> <code>lib/allocation.ts</code> fills the next batch across tiers. <code>lib/ledger.ts</code> records each delivered lead in the Given ledger, so no lead is handed out twice.</li>
+      <li><b>Save.</b> The Worker writes the batch and leads to D1. Outreach drafts, outcomes and Excel exports all build on these rows.</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="decisions">
+    <h2 id="decisions">Design decisions</h2>
+    <div class="decisions">
+      <div><h3>Pure logic in <code>lib/</code></h3><p>Discovery planning, deduplication, allocation, the ledger, category mapping, and phone and PIN-code handling are pure functions. The browser and the Worker share them, and they are unit-tested without a network.</p></div>
+      <div><h3>Discovery in the browser</h3><p>Multi-tier searches can take minutes. Running them in the browser avoids Worker request limits, and saving after each tier means a page reload keeps everything found so far.</p></div>
+      <div><h3>JSON rows with generated columns</h3><p>Each lead is stored as JSON. SQLite virtual columns such as <code>tier</code>, <code>country</code>, <code>dedupe_key</code> and <code>delivery_status</code> are read from that JSON, so they can be indexed without rewriting existing rows.</p></div>
+      <div><h3>Revision checks on save</h3><p>Every workspace save sends a <code>revision</code> and a <code>write_token</code>. A stale tab is rejected instead of silently overwriting newer work.</p></div>
+      <div><h3>Place data stays local</h3><p>The Overture extracts can be tens of gigabytes, so they live on your computer and are queried with DuckDB. A hosted copy of the app can use them only from a browser on that same computer.</p></div>
+      <div><h3>Open data, traceable</h3><p>Every lead keeps its source link and licence. Instagram, LinkedIn, Google Maps and similar sites are never searched or scraped. Nothing is sent automatically; drafts are reviewed and sent from your own accounts.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="data">
+    <h2 id="data">Data sources and licences</h2>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Source</th><th>Access</th><th>Used for</th><th>Licence</th></tr></thead>
+        <tbody>
+          <tr><td>Overture Maps Places</td><td>Local Parquet + DuckDB</td><td>Main bulk source for every tier</td><td>CDLA-Permissive-2.0 or Apache-2.0</td></tr>
+          <tr><td>Foursquare OS Places</td><td>Local Parquet (Hugging Face token)</td><td>Optional second source, merged with Overture</td><td>Apache-2.0</td></tr>
+          <tr><td>OpenStreetMap</td><td>Overpass API, with mirror servers</td><td>Gloss discovery; nearer tiers for projects</td><td>ODbL</td></tr>
+          <tr><td>Wikidata</td><td>SPARQL endpoint</td><td>Notable creators and professionals</td><td>CC0</td></tr>
+          <tr><td>Nominatim</td><td>HTTP API</td><td>Location lookup when Overpass is down</td><td>ODbL</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="ops">
+    <h2 id="ops">Build, test and deploy</h2>
+    <p>Local development uses three commands, with the app on port 5187. Run <code>npm run sources</code> alongside it for Overture-backed projects.</p>
+    <div class="pipeline"><span>npm ci</span><em>→</em><span>npm run db:migrate</span><em>→</em><span>npm run dev</span></div>
+    <p>CI runs the same checks on every push to <code>main</code> and on every pull request:</p>
+    <div class="pipeline"><span>npm ci</span><em>→</em><span>typecheck</span><em>→</em><span>npm test</span><em>→</em><span>build</span><em>→</em><span>test:worker</span></div>
+    <p>A Git push does not deploy. The app is published through Sites, which is configured in <code>.openai/hosting.json</code> with its <code>DB</code> binding. Sites must keep its authentication gateway, because the Worker trusts its identity headers. Apply every migration when publishing, and keep any AI keys in the hosting environment's secrets.</p>
+  </section>
+
+  <section aria-labelledby="tree">
+    <h2 id="tree">Where things live</h2>
+<pre class="tree"><span class="d">app/</span>            <span class="c">UI screens, layout, theme CSS, auth helper</span>
+  <span class="d">api/</span>          <span class="c">workspace, projects, discover, export, generate routes</span>
+<span class="d">components/ui/</span>  <span class="c">shadcn/ui primitives</span>
+<span class="d">lib/</span>            <span class="c">domain logic: discovery, dedupe, allocation, ledger, categories, xlsx</span>
+<span class="d">db/</span>             <span class="c">Drizzle schema and D1 client</span>
+<span class="d">drizzle/</span>        <span class="c">versioned SQL migrations</span>
+<span class="d">sources/</span>        <span class="c">local sources service (DuckDB, enrichment, checks, updates)</span>
+<span class="d">scripts/</span>        <span class="c">Overture and Foursquare extracts, probes, migration helpers</span>
+<span class="d">build/</span>          <span class="c">Sites Vite plugin (auth and hosting)</span>
+<span class="d">tests/</span>          <span class="c">unit tests and the Worker smoke test</span>
+<span class="d">data/</span>           <span class="c">Parquet extracts (Git-ignored)</span></pre>
+  </section>
+
+  <footer>Based on the code at commit 7f32df9 on <code>main</code>. The README covers setup and feature details.</footer>
+</div>

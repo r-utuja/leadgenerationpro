@@ -171,7 +171,7 @@ export default function LeadGenApp() {
     if (lock.current) return;
     if (!initialized.current) setLoading(true);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
+    const timeout = setTimeout(() => controller.abort(), 120_000);
     try {
       const response = await fetch("/api/workspace", { cache: "no-store", signal: controller.signal });
       const data = (await response.json()) as Snapshot & { error: string };

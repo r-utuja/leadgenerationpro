@@ -57,3 +57,6 @@ next-env.d.ts
 
 # Overture Maps extracts (large, re-downloadable with npm run overture:extract).
 /data/
+
+# Local Claude Code settings
+.claude/
