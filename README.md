@@ -117,3 +117,7 @@ Every lead keeps a link to its source. Overture Maps data is © Overture Maps Fo
 - **One place, many records:** the same café can appear in Overture, Foursquare, OSM and Wikidata with slightly different names and coordinates. Combining source IDs, fuzzy names, distance limits and shared contact details removed duplicates without merging separate branches of a chain.
 - **Fair, repeatable batches:** largest-remainder allocation across tiers, with spill-over when a tier runs dry, and an append-only Given ledger, guarantee that no lead is handed out twice, even with two tabs open.
 - **Using commercial APIs safely:** Google, Apple and Meta lookups go through an atomic quota ledger with hard caps, no automatic retries, and short-lived in-memory results, so provider terms and free allowances are respected.
+
+## My role
+
+I designed and built LeadGen Pro end to end: the discovery engine, deduplication and batch allocation, the database design, the API, the UI and both deployment targets.
